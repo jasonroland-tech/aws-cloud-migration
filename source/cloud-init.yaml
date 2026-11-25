@@ -1,0 +1,24 @@
+#cloud-config
+# The "legacy" Lakeview portal server running in Azure (standing in for an on premises data center).
+package_update: true
+packages:
+  - nginx
+write_files:
+  - path: /var/www/html/index.html
+    content: |
+      <html><head><title>Lakeview Legacy Patient Portal</title></head>
+      <body><h1>Lakeview Legacy Patient Portal</h1>
+      <p>Records file and heartbeat live on this server's disk. If you can read this after migration, the disk came across.</p>
+      <p><a href="/heartbeat.txt">heartbeat</a> · <a href="/records.csv">records</a></p></body></html>
+  - path: /opt/lakeview/data/records.csv
+    content: |
+      record_id,clinic,last_visit
+      1001,North,2026-10-02
+      1002,South,2026-10-15
+      1003,North,2026-11-01
+runcmd:
+  - ln -sf /opt/lakeview/data/records.csv /var/www/html/records.csv
+  - touch /opt/lakeview/data/heartbeat.log && ln -sf /opt/lakeview/data/heartbeat.log /var/www/html/heartbeat.txt
+  # Data that keeps changing during replication: one line a minute with the time and the host it ran on.
+  - echo '* * * * * root echo "$(date -u +\%Y-\%m-\%dT\%H:\%M:\%SZ) $(hostname)" >> /opt/lakeview/data/heartbeat.log' > /etc/cron.d/lakeview-heartbeat
+  - systemctl enable --now nginx
