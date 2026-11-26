@@ -26,6 +26,12 @@ Wave 0 of Lakeview Health's data center exit: the legacy patient portal server, 
 | Managed after cutover | Instance online in Systems Manager | _pending_ |
 | Cleanup | Replication resources, instances and Azure group deleted | _pending_ |
 
+## Engineering standards
+
+- **Every push:** format and validate checks, tests, and a Trivy scan for misconfigurations and committed secrets, published to the repo's Security tab.
+- **Dependabot** opens weekly pull requests to keep GitHub Actions, Terraform providers, packages and base images current.
+- **Changes go through pull requests** with a template (what and why, testing, risk and rollback, security impact) and a CODEOWNERS review.
+
 ## Run it
 
 See [LAB-GUIDE.md](LAB-GUIDE.md).
