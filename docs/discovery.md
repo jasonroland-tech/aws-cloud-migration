@@ -1,6 +1,6 @@
 # Discovery: legacy-portal-01
 
-Fill this in during Lab 1. In a real migration, every server gets one before it's assigned to a wave.
+Fill this in during Part 1. In a real migration, every server gets one before it's assigned to a wave.
 
 | Question | Answer |
 | --- | --- |

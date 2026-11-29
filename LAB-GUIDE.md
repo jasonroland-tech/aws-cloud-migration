@@ -9,7 +9,7 @@ The "data center" is an **Azure VM**, so you also get to say you've moved a work
 - MGN is free for 90 days per server.
 - The replication server, staging disk and test instances cost about $1 to $3 if you finish within a couple of days.
 - The Azure B1s VM is about $0.01 an hour.
-- **Clean up at the end of Lab 3.**
+- **Clean up at the end of Part 3.**
 
 📸 = screenshot for the README. Redact account IDs, subscription IDs and IPs.
 
@@ -17,9 +17,9 @@ The "data center" is an **Azure VM**, so you also get to say you've moved a work
 
 - [ ] [aws-landing-zone](https://github.com/jasonroland-tech/aws-landing-zone) done; `aws sso login --profile lakeview-dev && export AWS_PROFILE=lakeview-dev`
 - [ ] **Azure subscription** (the Lakeview one from your hybrid identity labs) and the Azure CLI: `brew install azure-cli`, then `az login`
-- [ ] State bucket from [aws-app-platform](https://github.com/jasonroland-tech/aws-app-platform) Lab 1
+- [ ] State bucket from [aws-app-platform](https://github.com/jasonroland-tech/aws-app-platform) Part 1
 
-## Lab 1: Discovery and landing spot (40 min)
+## Part 1: Discovery and landing spot (40 min)
 
 **1. Create the legacy server.**
 ```bash
@@ -46,7 +46,7 @@ This creates a security group (HTTP from you only) and an instance profile so th
 
 **4. Initialize MGN.** AWS console (dev account, **us-east-2**) > Application Migration Service > **Get started** > keep the default replication template > **Set up service**. 📸 the replication template: staging subnet, t3.small replication server, EBS encryption.
 
-## Lab 2: Replicate (45 min, mostly waiting)
+## Part 2: Replicate (45 min, mostly waiting)
 
 **5. Install the agent without access keys.**
 ```bash
@@ -66,7 +66,7 @@ The script borrows **short lived** credentials from your SSO session (`aws confi
 
 When the status says **Ready for testing**, continue.
 
-## Lab 3: Test, cut over, clean up (45 min)
+## Part 3: Test, cut over, clean up (45 min)
 
 **9. Test launch.** Source server > Test and cutover > **Launch test instance**. When EC2 shows it running:
 ```bash
