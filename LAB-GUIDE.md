@@ -4,12 +4,13 @@
 
 The "data center" is an **Azure VM**, so you also get to say you've moved a workload between clouds.
 
-**Three labs, 40 to 45 minutes each** (replication runs in the background; you write the runbook while it syncs).
+**Four parts, 40 to 45 minutes each** (replication runs in the background; you write the runbook while it syncs).
 **Cost:**
 - MGN is free for 90 days per server.
 - The replication server, staging disk and test instances cost about $1 to $3 if you finish within a couple of days.
 - The Azure B1s VM is about $0.01 an hour.
-- **Clean up at the end of Part 3.**
+- Part 4's load balancer and two t3.micro copies are about $0.04 an hour together.
+- **Clean up at the end of Part 4.**
 
 📸 = screenshot for the README. Redact account IDs, subscription IDs and IPs.
 
@@ -66,7 +67,7 @@ The script borrows **short lived** credentials from your SSO session (`aws confi
 
 When the status says **Ready for testing**, continue.
 
-## Part 3: Test, cut over, clean up (45 min)
+## Part 3: Test and cut over (40 min)
 
 **9. Test launch.** Source server > Test and cutover > **Launch test instance**. When EC2 shows it running:
 ```bash
@@ -87,10 +88,40 @@ All PASS. The target's heartbeat lines show an **AWS hostname** (`ip-172-31-…`
 
 **11. Write the result.** In the README, record initial sync time, test launch result, cutover duration (freeze to validated) and downtime.
 
-**12. Clean up everything.**
+## Part 4: Make it highly available (45 min)
+
+A single migrated server is still one server: if it fails, the portal is down. Now you run copies of it in different availability zones behind a load balancer, the way a client's "make it reliable" request is usually solved.
+
+**12. Make a golden image of the migrated server.**
+```bash
+aws ec2 create-image --instance-id <cutover-instance-id> --name lakeview-portal-golden-$(date +%Y%m%d) --description "Migrated portal after cutover"
+```
+It prints an `ImageId`. Wait until EC2 > AMIs shows it **Available** (a few minutes). *Why:* an AMI is a snapshot of the whole server. Every copy starts from exactly the migrated, validated server.
+
+**13. Build the load balancer and Auto Scaling group.** Add `golden_ami_id = "ami-..."` to `infra/terraform.tfvars`, then:
+```bash
+cd infra && terraform plan && terraform apply
+terraform output portal_url
+```
+[`scale.tf`](infra/scale.tf) creates: an Application Load Balancer that only you can reach, copies that accept traffic **only from the load balancer**, an Auto Scaling group of **2 to 4** copies spread across availability zones, health checks through the load balancer, and a rule that adds copies when average CPU stays above 50%. 📸 EC2 > Target groups > `lakeview-portal` showing 2 **healthy** targets in different zones.
+
+**14. Prove the traffic is spread.** Each copy writes its own hostname into the heartbeat once a minute:
+```bash
+for i in $(seq 1 6); do curl -s <portal_url>/heartbeat.txt | tail -1; done
+```
+Two different `ip-172-31-...` hostnames take turns. 📸
+
+**15. Break a copy on purpose.** EC2 > Instances > one `lakeview-portal` instance > **Terminate**. Keep refreshing the portal URL: it **keeps working** on the other copy. Within a few minutes Auto Scaling launches a replacement. 📸 Auto Scaling groups > `lakeview-portal` > **Activity** showing the replacement.
+
+**16. Point DNS at the load balancer (optional, needs a domain).** If you own a Route 53 domain, set `dns = { zone_id = "Z...", name = "portal.yourdomain.com" }` and apply. The record points at the **load balancer**, never at one server, so copies can come and go behind one name. Without a domain, the `portal_url` above is that name.
+
+**What this doesn't fix, and why that matters:** each copy has its **own** `records.csv` on its own disk. Reads work, but a change saved on one copy wouldn't appear on the other. Scaling a stateful server means moving its data somewhere shared, such as Amazon RDS. That's the next step in the 6 Rs: **replatform**. Say this in interviews; it's the difference between copying servers and designing for scale.
+
+**17. Clean up everything.**
+- `cd infra && terraform destroy` (load balancer, Auto Scaling group and copies go first).
+- EC2 > AMIs > `lakeview-portal-golden-...` > **Deregister**, then EC2 > Snapshots > delete its snapshot.
 - MGN > source server > Actions > **Mark as archived** (deletes replication resources). Check that the replication server instance and staging volumes are gone from EC2.
 - EC2: terminate the cutover instance.
-- `cd infra && terraform destroy`
 - Azure: `az group delete -n rg-lakeview-legacy --yes`
 
 ## Interview talking points
@@ -98,4 +129,5 @@ All PASS. The target's heartbeat lines show an **AWS hostname** (`ip-172-31-…`
 - **"Walk me through a migration."** Discovery, 6 Rs, wave plan, continuous replication, test launch with validation and sign off, freeze, cutover, go/no go, finalize, decommission.
 - **"How do you limit downtime?"** Replication keeps the copy current, so downtime is only the freeze to validated window, minutes, not hours.
 - **"What's your rollback?"** Until finalize, point traffic back at the source and restart it; replication is still running.
+- **"The client says the site can't go down. What do you build?"** Copies in at least two availability zones behind a load balancer, Auto Scaling to replace failed copies, and DNS pointed at the load balancer. Then move shared data off the servers so copies can scale safely.
 - **"Security during migration?"** No access keys (temporary SSO credentials for the agent), encrypted staging and target disks, HTTP only from the tester, and SSM instead of SSH after cutover.

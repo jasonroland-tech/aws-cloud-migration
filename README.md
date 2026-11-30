@@ -17,6 +17,8 @@ Wave 0 of Lakeview Health's data center exit: the legacy patient portal server, 
 | Validation | [`validate.sh`](scripts/validate.sh) compares records and confirms the app runs on AWS |
 | Cutover discipline | [Runbook](docs/cutover-runbook.md): freeze, lag to zero, validate, go/no go, finalize, rollback window |
 | Day 2 operations | Migrated server lands with an SSM instance profile and the SSM agent, no SSH |
+| High availability | Golden AMI of the migrated server, 2 to 4 copies across availability zones behind an ALB, Auto Scaling on CPU, self healing tested ([`scale.tf`](infra/scale.tf)) |
+| DNS | Optional Route 53 alias to the load balancer, never to a single server |
 
 ## Results
 
@@ -26,7 +28,9 @@ Wave 0 of Lakeview Health's data center exit: the legacy patient portal server, 
 | Test launch | `validate.sh` all PASS, AWS hostname in heartbeat | _pending_ |
 | Cutover | Validated after freeze; downtime __ min | _pending_ |
 | Managed after cutover | Instance online in Systems Manager | _pending_ |
-| Cleanup | Replication resources, instances and Azure group deleted | _pending_ |
+| High availability | 2 healthy targets in different zones; heartbeat shows both hostnames | _pending_ |
+| Self healing | Terminated copy replaced by Auto Scaling, portal stayed up | _pending_ |
+| Cleanup | Load balancer, copies, AMI, replication resources and Azure group deleted | _pending_ |
 
 ## Engineering standards
 
